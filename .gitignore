@@ -1,0 +1,20 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.coverage
+.venv/
+venv/
+.python-version
+.ipynb_checkpoints/
+.DS_Store
+.idea/
+.vscode/
+
+data/raw/
+data/raw data/
+
+models/
+reports/figures/
