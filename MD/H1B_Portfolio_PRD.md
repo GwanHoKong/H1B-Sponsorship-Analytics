@@ -18,8 +18,8 @@ The current planned modeling workflow is:
 
 1. **Stage 1: Multiclass Logistic Regression**
    Predict an employer's **Approval Risk Tier** using clean structural employer features only.
-2. **Stage 2: XGBoost Regressor**
-   Predict continuous employer-level approval rate using raw and engineered features, with Stage 1 class probabilities added as stacked features.
+2. **Stage 2: XGBoost Classifier**
+   Predict **Approval Risk Tier** using the same time-based split, as a stronger nonlinear multiclass comparison against the official Logistic Regression baseline.
 
 ---
 
@@ -152,10 +152,23 @@ Outputs:
 - `data/processed/h1b_engineered_features.csv`
 
 ### Phase 4: Stage 1 Classification
-**Status: Prepared, not yet trained**
+**Status: Complete**
 
-### Phase 5: Stage 2 Regression
-**Status: Not started**
+Official final Phase 4 model:
+
+- Multinomial Logistic Regression
+- Validation accuracy = **0.5012**
+- Validation macro F1 = **0.4006**
+- High-tier recall = **0.2004**
+
+Model selection decision:
+
+- This earlier baseline Logistic Regression is the **official final Phase 4 model**
+- A later optimized accuracy-focused Logistic Regression reached **0.5559** validation accuracy, but it collapsed heavily into the majority `Medium` class, drove `High` recall to **0.0000**, and materially degraded macro F1
+- The optimized run is retained as an **experimental variant**, not the official baseline, because it improved raw accuracy at the cost of class balance and interpretability
+
+### Phase 5: Stage 2 Classification
+**Status: Prepared, not yet trained**
 
 ### Phase 6: Evaluation + Packaging
 **Status: Not started**
@@ -322,23 +335,31 @@ Phase 4 preparation may include notebook scaffolding and feature-pipeline setup,
 
 ---
 
-## 11. Stage 2 Regression Plan
+## 11. Stage 2 Classification Plan
 
-**Status: planned, not started**
+**Status: prepared, not yet trained**
 
 Model:
-XGBoost Regressor
+XGBoost Classifier
 
 Target:
-Continuous `approval_rate`
+`approval_risk_tier`
 
-Comparison structure:
+Split:
 
-| Feature set | Includes | Purpose |
-|---|---|---|
-| Raw | Basic employer structure | Baseline |
-| Engineered | Raw + engineered employer and industry features | Feature-engineering benchmark |
-| Stacked | Engineered + Stage 1 class probabilities | Test whether Stage 1 signal improves regression |
+- Train = 2021-2024
+- Validation = 2025
+- Test = 2026
+
+Purpose:
+
+- provide a nonlinear multiclass comparison against the official Stage 1 Logistic Regression baseline
+- test whether tree-based classification can improve class separation without changing the time-based evaluation design
+
+Important:
+
+- Phase 5 has not been trained yet
+- no XGBoost model results should be treated as official until Phase 5 execution is explicitly requested
 
 ---
 
@@ -354,16 +375,17 @@ Comparison structure:
 
 ### Stage 2
 
-- RMSE
-- MAE
-- R^2
-- residual analysis by year and industry
+- accuracy
+- macro F1
+- per-class precision and recall
+- confusion matrix
+- feature importance review
 
 ### Cross-stage questions
 
 - Is Approval Risk Tier learnable from employer structure without direct NAICS input?
-- Do engineered features improve approval-rate prediction over raw features?
-- Do Stage 1 class probabilities add signal beyond engineered features alone?
+- Does XGBoost materially improve multiclass separation over the official Logistic Regression baseline?
+- Does a higher-accuracy model preserve meaningful recall for `High` risk rather than collapsing into the majority class?
 
 ---
 
@@ -395,8 +417,7 @@ requirements.txt
 
 Planned notebooks not yet completed:
 
-- `04_logistic_regression.ipynb`
-- `05_xgboost_regressor.ipynb`
+- `05_xgboost_classifier.ipynb`
 - `06_evaluation_comparison.ipynb`
 
 ---
@@ -418,7 +439,7 @@ The strongest narrative is:
 2. industry mean and dispersion are coupled
 3. the target was redesigned into Approval Risk Tier
 4. the Stage 1 model uses only clean structural employer features
-5. Stage 2 tests whether that structural classification signal improves continuous prediction
+5. Stage 2 will test whether a nonlinear classifier improves tier prediction without sacrificing the minority `High` class
 
 ---
 
