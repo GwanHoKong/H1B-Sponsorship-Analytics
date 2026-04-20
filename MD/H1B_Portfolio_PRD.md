@@ -1,122 +1,108 @@
-# H1-B Sponsorship Analytics: Multi-Year Machine Learning Project (2021–2026)
+﻿# H-1B Sponsorship Analytics: Multi-Year Machine Learning Project (2021-2026)
 
-## Product Requirements Document — Final
+## Product Requirements Document v3.1
 
 ---
 
 ## 1. Executive Summary
 
-This project analyzes six years of USCIS H-1B Employer Data Hub files (FY2021–2026, ~300K employer-year rows) to uncover structural patterns in visa sponsorship behavior that raw approval rates obscure.
+This project analyzes six years of USCIS H-1B Employer Data Hub files (FY2021-2026) to understand structural patterns in post-lottery H-1B sponsorship behavior and to build a two-stage predictive pipeline for employer-level approval outcomes.
 
-The central insight driving the project is that **industry-level average approval rates are misleadingly similar** across sectors in post-lottery data (~95–98%), but **within-industry variance of employer-level approval rates** differs by an order of magnitude — Transport (std ~0.194) vs. Food Services (std ~0.018). This variance dimension is invisible in standard approval-rate analysis.
+Completed work has established a clean project foundation:
 
-The project delivers a **two-stage sequential modeling pipeline**:
+- **Phase 1 complete**: raw files were loaded, schema differences were resolved, duplicates were removed, and a cleaned merged dataset was saved.
+- **Phase 2 complete**: EDA confirmed that post-lottery approval rates are highly concentrated overall, identified meaningful year-level anomalies in FY2023 and FY2026, and showed that industry mean approval rate and industry-level dispersion are strongly coupled rather than independent.
+- **Phase 3 complete**: employer-level features were created, train-only industry aggregates were computed, and an **Approval Risk Tier** target was built from industry mean approval rate and industry standard deviation.
 
-1. **Stage 1 — Multiclass Logistic Regression**: Predict which variance group (High / Medium / Low) an employer belongs to, using only structural employer features — deliberately excluding NAICS codes to test whether employer characteristics alone serve as a proxy for industry-level approval consistency.
+The current planned modeling workflow is:
 
-2. **Stage 2 — XGBoost Regressor**: Predict continuous employer-level approval rates using the Stage 1 predicted class probabilities (P(High), P(Medium), P(Low)) as additional input features alongside existing employer features. This tests whether the classification signal improves continuous prediction — connecting the two stages into a coherent pipeline rather than independent tracks.
-
-All work is structured for GitHub public release as a portfolio project suitable for data science internship and entry-level recruiting.
+1. **Stage 1: Multiclass Logistic Regression**
+   Predict an employer's **Approval Risk Tier** using clean structural employer features only.
+2. **Stage 2: XGBoost Regressor**
+   Predict continuous employer-level approval rate using raw and engineered features, with Stage 1 class probabilities added as stacked features.
 
 ---
 
 ## 2. Project Objective
 
-Build a professional, end-to-end analytics and machine learning project that:
+Build a professional end-to-end analytics and machine learning portfolio project that:
 
-- Investigates H-1B sponsorship patterns across industries, geographies, and employer types
-- Validates prior hypotheses through fresh EDA on the full multi-year dataset
-- Engineers structural features that capture signals beyond raw approval rates
-- Compares interpretable models (Logistic Regression) with advanced models (XGBoost)
-- Produces GitHub-quality outputs with clean code, reproducible pipelines, and professional documentation
-
----
-
-## 3. Business / Policy Relevance
-
-### For prospective international students
-
-Choosing an employer and industry for H-1B sponsorship is one of the highest-stakes career decisions for international graduates. This project provides evidence-based guidance on which sectors offer consistent approval outcomes regardless of employer, and which sectors carry significant employer-level risk.
-
-### For policy researchers
-
-The variance-based framing reveals that aggregate approval statistics mask meaningful structural differences. Industries with similar average approval rates can have fundamentally different distributional structures at the employer level — a finding that standard USCIS reporting does not surface.
-
-### For data science portfolio reviewers
-
-The project demonstrates the ability to reframe a problem when naive approaches fail (AUC 0.976 with leaked features → AUC 0.581 without → variance-group reframing), a critical skill in applied data science.
+- investigates H-1B sponsorship patterns across industries, geographies, and employers
+- uses completed EDA to redesign the target when the original framing is contradicted by evidence
+- engineers interpretable structural features from employer-year petition outcomes
+- compares interpretable classification with higher-capacity regression
+- produces reproducible, GitHub-ready datasets, notebooks, and documentation
 
 ---
 
-## 4. Problem Statement
+## 3. Current Problem Framing
 
-### 4.1 What failed
+### 3.1 Why the original framing changed
 
-Two logistic regression models were built in prior work:
+The original design proposed a pure variance-group target based on industry approval-rate dispersion alone.
 
-| Model | Features | AUC | Problem |
-|---|---|---|---|
-| Model 1 | All features including total_denials, total_approvals | 0.976 | Structural shortcut — model counts denials, not learning patterns |
-| Model 2 | Structural features only (variance, petition scale, NAICS) | 0.581 | Near-random — binary target (≥95%) has no variance in post-lottery data |
+Completed EDA showed that this was not well aligned with the cleaned full-period dataset:
 
-### 4.2 Why it failed
+- overall weighted approval rate is very high
+- employer-level approval rates are heavily concentrated at `1.0`
+- industry mean approval rate and industry standard deviation are strongly negatively correlated
 
-Post-lottery H-1B data has an inherent ceiling: ~97.6% of petitions are approved. The binary target "approval rate ≥ 95%" is not discriminative — most employers exceed this threshold. Structural features cannot separate what is already concentrated.
+As a result, the project now uses **Approval Risk Tier**, a target built jointly from industry mean approval rate and industry approval-rate dispersion.
 
-### 4.3 Reframed question
+### 3.2 Current modeling question
 
-> "Can employer structural characteristics (filing volume, petition composition, geographic location, approval rate) predict the approval consistency level of the industry that employer operates in — without knowing the industry?"
+> Can employer structural characteristics predict the **Approval Risk Tier** of the industry an employer belongs to, without directly using NAICS or target-derived features?
 
-This reframing shifts from predicting an outcome (approved or not) to predicting a **structural property** (how variable is approval within this employer's sector).
-
----
-
-## 5. Prior Hypotheses to Test
-
-These findings emerged from prior EDA. They must be **re-validated** through fresh analysis on the full multi-year dataset. None should be assumed true.
-
-| # | Hypothesis | Prior evidence | Re-validation method |
-|---|---|---|---|
-| H1 | Post-lottery approval rates are uniformly high across industries | Weighted rates ranged 93–99% | Compute per-industry weighted rates across all 6 years |
-| H2 | Raw industry and state variables have weak predictive power for binary approval classification | AUC 0.581 with structural features | Reproduce clean logistic regression on full dataset |
-| H3 | Within-industry employer-level approval variance differs by 10x+ across sectors | Transport std ~0.194 vs. Food Services ~0.018 | Recompute per-industry std on Train set (2021–2024) |
-| H4 | Industry mean approval rate and within-industry std are largely independent | Pearson r = −0.911 in prior analysis | Recompute correlation on full dataset |
-| H5 | State and NAICS carry separate, independent signals | NAICS-54 concentration did not explain state rates (r = −0.131) | Reproduce State × NAICS interaction analysis |
+This preserves the original two-stage workflow while making the target consistent with the observed data.
 
 ---
 
-## 6. Dataset Description
+## 4. Implemented Findings From Phase 2 EDA
 
-### 6.1 Source files
+These are completed findings, not hypotheses.
 
-| File | Fiscal year | Rows | Encoding | Delimiter | Column structure |
-|---|---|---|---|---|---|
-| H1B_Employer_Data_2021.csv | 2021 | 60,806 | ASCII | Comma | 11 columns: Initial/Continuing Approval/Denial |
-| H1B_Employer_Data_2022.csv | 2022 | 59,983 | ASCII | Comma | (same) |
-| H1B_Employer_Data_2023.csv | 2023 | 33,332 | ASCII | Comma | (same) |
-| H1B_Employer_Data_2024.csv | 2024 | 61,824 | ASCII | Comma | (same) |
-| H1B_Employer_Data_2025.csv | 2025 | 62,324 | UTF-16 | Tab | 20 columns: 7 petition types × Approval/Denial + metadata |
-| H1B_Employer_Data_2026.csv | 2026 | 24,362 | UTF-16 | Tab | (same) |
+| Finding | Result | Implication |
+|---|---|---|
+| Approval outcomes are highly concentrated overall | Overall weighted approval rate = **0.9750** | Continuous approval-rate prediction remains meaningful, but naive classification targets are weak |
+| Employer-level approval is concentrated near 1.0 | Employer-year mean approval rate = **0.9631**, median = **1.0000**, full-approval share = **0.9109** | Stage 1 should target structural risk rather than a simple approval threshold |
+| FY2023 is anomalously small | **33,252** cleaned rows | Year comparisons require caution |
+| FY2023 has unusual geography missingness | Missing state rate = **7.44%** | Geography features need explicit missingness handling |
+| FY2026 is likely partial-year | **24,355** cleaned rows and much lower total case volume | Keep as test set with explicit limitation |
+| Industry mean and dispersion are tightly coupled | Strong negative relationship between industry mean approval rate and std | Pure variance-group target is not appropriate |
+| Petition volume is highly concentrated | NAICS **54** dominates total cases | Industry imbalance matters for interpretation and modeling |
 
-**Total: ~302K employer-year rows across 6 fiscal years.**
+---
 
-### 6.2 Column mapping (2025–2026 → 2021–2024 format)
+## 5. Dataset Description
 
-The 2025–2026 files break approvals/denials into 7 petition types. To unify with 2021–2024:
+### 5.1 Raw source files
 
-- **Initial Approval** = New Employment Approval + Change of Employer Approval + Amended Approval
-- **Initial Denial** = New Employment Denial + Change of Employer Denial + Amended Denial
-- **Continuing Approval** = Continuation Approval + Change with Same Employer Approval + New Concurrent Approval
-- **Continuing Denial** = Continuation Denial + Change with Same Employer Denial + New Concurrent Denial
+| File | Fiscal year | Raw rows | Observed format |
+|---|---|---:|---|
+| H1B Employer Data 2021.csv | 2021 | 60,806 | legacy CSV |
+| H1B Employer Data 2022.csv | 2022 | 59,983 | legacy CSV |
+| H1B Employer Data 2023.csv | 2023 | 33,332 | legacy CSV |
+| H1B Employer Data 2024.csv | 2024 | 61,824 | expanded UTF-16 tab-delimited |
+| H1B Employer Data 2025.csv | 2025 | 62,324 | expanded UTF-16 tab-delimited |
+| H1B Employer Data 2026.csv | 2026 | 24,362 | expanded UTF-16 tab-delimited |
 
-### 6.3 Unified schema (after merging)
+### 5.2 Cleaning outcomes
+
+| Metric | Value |
+|---|---:|
+| Total raw rows loaded | 302,631 |
+| Exact duplicates removed | 3,165 |
+| Zero-case rows removed | 0 |
+| Final cleaned rows | 299,466 |
+
+### 5.3 Unified cleaned schema
 
 | Column | Type | Description |
 |---|---|---|
-| fiscal_year | int | 2021–2026 |
-| employer_name | str | Petitioner name (nullable) |
+| fiscal_year | int | 2021-2026 |
+| employer_name | str | Petitioner name |
 | naics | int | 2-digit NAICS industry code |
-| state | str | Petitioner state (nullable for ~4% of rows) |
+| state | str | Petitioner state |
 | city | str | Petitioner city |
 | zip | str | Petitioner ZIP code |
 | initial_approval | int | Initial petition approvals |
@@ -126,100 +112,61 @@ The 2025–2026 files break approvals/denials into 7 petition types. To unify wi
 
 ---
 
-## 7. Data Risks / Limitations
+## 6. Known Data Anomalies and Limitations
 
-| Risk | Impact | Mitigation |
-|---|---|---|
-| Post-lottery data only — no pre-selection stage | Cannot assess lottery probability; approval rates are inflated | Explicitly frame all findings as post-lottery; do not generalize to overall H-1B outcomes |
-| Unit of analysis is employer-year, not individual applicant | Cannot track individual petition outcomes | Frame findings at employer/industry level |
-| NAICS is 2-digit only — no sub-industry granularity | "Professional, Scientific, and Technical Services" (54) spans very different sub-sectors | Acknowledge as limitation; note that finer NAICS would improve variance grouping |
-| ~4% of rows have missing State/City/ZIP | Geographic features lose coverage | Impute or flag; test model with and without geographic features |
-| FY2023 has ~33K rows vs. ~60K for other years | Possible data collection difference | Investigate; potentially weight or normalize |
-| FY2026 has only ~24K rows (possibly partial year) | Small test set | Report results on both FY2025 and FY2026 for robustness |
-
----
-
-## 8. Data Cleaning Plan
-
-| Step | Action | Validation |
-|---|---|---|
-| 1 | Load all 6 files with correct encoding (ASCII/CSV for 2021–2024, UTF-16/TSV for 2025–2026) | Row counts match expected totals |
-| 2 | Standardize column names to snake_case | Consistent schema across years |
-| 3 | Map 2025–2026 petition-type columns to Initial/Continuing format | Spot-check sums against original totals |
-| 4 | Concatenate into single DataFrame with fiscal_year column | Total rows ≈ 302K |
-| 5 | Cast approval/denial columns to int; handle NaN employer names | No float columns for counts |
-| 6 | Extract 2-digit NAICS code from industry string (2025–2026 format includes label) | Validate against known NAICS codes |
-| 7 | Deduplicate: check for exact row duplicates | Report count removed |
-| 8 | Handle missing values: State/City/ZIP (~4%), employer_name (~0.01%) | Document missing rates per column |
-| 9 | Remove rows with total_cases = 0 (if any) | No division-by-zero in approval_rate |
-| 10 | Save cleaned dataset to `data/processed/h1b_merged_clean.csv` | File exists, schema matches |
+| Issue | Observed reality | Impact | Mitigation |
+|---|---|---|---|
+| Post-lottery data only | Approval rates are inflated relative to the full H-1B process | Cannot study lottery-stage risk | Frame all findings as post-lottery only |
+| FY2023 low row count | 33,252 rows, well below surrounding years | May reflect reporting or coverage anomaly | Keep in train set, but document anomaly clearly |
+| FY2023 missing geography spike | Missing state rate = 7.44% | Geography features are noisier in 2023 | Include `missing_state_flag` |
+| FY2026 low volume | 24,355 rows and much lower total cases | Likely partial-year test data | Use as test set with explicit limitations |
+| Missing NAICS values | 6,582 cleaned rows | Industry-derived features and Approval Risk Tier cannot be mapped for those rows | Keep rows, add `missing_naics_flag`, leave industry-derived fields null |
+| 2-digit NAICS only | Broad sectors collapse heterogeneous sub-sectors | Limits industry precision | Acknowledge as structural limitation |
+| Employer-year unit of analysis | Not applicant-level data | Cannot track individuals across time | Keep conclusions at employer/industry level |
 
 ---
 
-## 9. EDA Plan
+## 7. Current Phase Status
 
-EDA is rebuilt from scratch. No prior findings are assumed true.
+### Phase 1: Data Audit + Cleaning
+**Status: Complete**
 
-### 9.1 Dataset-level inspection
+Outputs:
 
-- Shape, dtypes, memory usage
-- Missing values summary table
-- Fiscal year distribution (row counts per year)
-- FY2023 anomaly investigation (why ~33K vs. ~60K?)
+- `data/processed/h1b_merged_clean.csv`
+- `reports/phase1_data_audit.md`
 
-### 9.2 Approval rate analysis
+### Phase 2: EDA
+**Status: Complete**
 
-- Compute per-employer: total_approvals, total_denials, total_cases, approval_rate
-- Overall approval rate distribution (histogram)
-- Approval rate by fiscal year (line plot)
-- Test H1: are approval rates uniformly high across industries?
+Output:
 
-### 9.3 Industry analysis (NAICS)
+- `notebooks/02_eda.ipynb`
 
-- Top industries by petition volume (bar chart)
-- Industry-level weighted approval rate (bar chart)
-- **Within-industry variance analysis** (core):
-  - Per-industry std and variance of employer-level approval rates
-  - Std bar chart (Plot A) sorted ascending
-  - Variance bar chart (Plot B) sorted ascending
-  - Mean approval rate vs. std scatter plot (Plot C) with Pearson r
-  - KDE comparison: high-variance vs. low-variance industries (Plot D)
-- Test H3: does within-industry variance differ by 10x+ across sectors?
-- Test H4: are mean rate and std independent?
+### Phase 3: Feature Engineering
+**Status: Complete**
 
-### 9.4 Geographic analysis
+Outputs:
 
-- Top states by petition volume (bar chart)
-- State-level weighted approval rate (horizontal bar, sorted)
-- State × Industry heatmap (top 20 states × top industries)
-- Test H5: do State and NAICS carry independent signals?
-- NAICS-54 concentration vs. state approval rate scatter plot
+- `notebooks/03_feature_engineering.ipynb`
+- `data/processed/h1b_engineered_features.csv`
 
-### 9.5 Employer concentration
+### Phase 4: Stage 1 Classification
+**Status: Prepared, not yet trained**
 
-- Top employers by total cases (bar chart)
-- Employer size distribution (histogram of log_petitions)
-- Filing composition: initial vs. continuing share distribution
+### Phase 5: Stage 2 Regression
+**Status: Not started**
 
-### 9.6 Variance group exploration
-
-- Industry std distribution (histogram) — identify natural breakpoints
-- Proposed 3-group classification: High (std > 0.10), Medium (0.04–0.10), Low (< 0.04)
-- Class distribution: how many employers fall in each group?
-- If severely imbalanced: test alternative boundaries or 2-class (High vs. Low) simplification
-- Per-group summary: mean employer size, mean approval rate, filing composition
-
-### 9.7 Multi-year trends
-
-- Approval rate trend by year (overall and per top-5 industries)
-- Employer persistence: how many employers appear in multiple years?
-- Year-over-year approval rate change distribution
+### Phase 6: Evaluation + Packaging
+**Status: Not started**
 
 ---
 
-## 10. Feature Engineering Plan
+## 8. Implemented Feature Engineering
 
-### 10.1 Employer-level derived variables (per row)
+### 8.1 Employer-level features
+
+These features are implemented in Phase 3.
 
 | Feature | Formula | Purpose |
 |---|---|---|
@@ -227,381 +174,252 @@ EDA is rebuilt from scratch. No prior findings are assumed true.
 | total_denials | initial_denial + continuing_denial | Total denied petitions |
 | total_cases | total_approvals + total_denials | Total petition volume |
 | approval_rate | total_approvals / total_cases | Employer approval rate |
-| log_petitions | log(total_cases + 1) | Scale-normalized volume |
-| initial_share | initial_approval / total_approvals | Filing composition signal |
-| continuation_share | continuing_approval / total_approvals | Filing composition signal |
 | denial_ratio | total_denials / total_cases | Denial intensity |
+| log_petitions | log(total_cases + 1) | Scale-normalized petition volume |
+| initial_share | initial_approval / total_approvals, else 0 if total_approvals = 0 | Filing composition |
+| continuation_share | continuing_approval / total_approvals, else 0 if total_approvals = 0 | Filing composition |
+| missing_state_flag | 1 if state is missing else 0 | Geography missingness indicator |
+| missing_naics_flag | 1 if naics is missing else 0 | Industry missingness indicator |
 
-### 10.2 Industry-level aggregates (NAICS 2-digit, computed on Train set only)
+### 8.2 Train-only industry aggregates
+
+Computed using **train years only: FY2021-FY2024**.
 
 | Feature | Formula | Purpose |
 |---|---|---|
-| industry_mean_rate | Mean of employer approval_rates within NAICS | Industry-level baseline |
-| industry_std | Std of employer approval_rates within NAICS | Core variance signal |
-| industry_var | industry_std² | Variance-group boundary setting |
+| industry_mean_rate | Mean employer approval rate within NAICS | Industry approval level |
+| industry_std | Std of employer approval rate within NAICS | Industry dispersion |
+| industry_var | industry_std^2 | Dispersion magnitude |
 | industry_cv | industry_std / industry_mean_rate | Normalized dispersion |
-| industry_employer_count | Count of employers within NAICS | Industry scale control |
+| industry_employer_count | Count of train employer-year rows within NAICS | Industry sample size |
+| industry_total_cases | Sum of total_cases within NAICS | Industry petition volume |
 
-### 10.3 Target variable: variance_group
+### 8.3 Implemented target: Approval Risk Tier
 
-Computed from industry_std on Train set (FY2021–2024) only:
+The current classification target is **Approval Risk Tier**, not variance-group.
 
-| Group | Boundary (initial) | Representative industries | Interpretation |
-|---|---|---|---|
-| **High variance** | std > 0.10 | Transport (48), Admin Svcs (56), Prof/Sci/Tech (54) | Approval outcome depends heavily on specific employer |
-| **Medium variance** | 0.04 ≤ std ≤ 0.10 | Health Care, Education, Mfg-Metals, Information | Moderate employer-dependence |
-| **Low variance** | std < 0.04 | Food Svcs (72), Real Estate (53), Construction (23), Utilities | Approval nearly uniform across employers |
+Construction method used in Phase 3:
 
-Each employer row inherits the variance group of its NAICS industry. Validation and Test sets use labels computed from Train data to prevent leakage.
+1. compute `industry_mean_rate` and `industry_std` on train years only
+2. standardize both variables
+3. build composite risk score
+   - higher `industry_std` increases risk
+   - lower `industry_mean_rate` increases risk
+4. split the score into terciles:
+   - `Low`
+   - `Medium`
+   - `High`
 
-Boundaries are initial estimates. Final boundaries will be confirmed during EDA based on the full distribution of industry_std.
+Each row inherits the tier of its train-built NAICS mapping.
 
-### 10.4 Geographic encoding
+### 8.4 Current tier distribution
 
-- **State**: target-encoded using mean approval_rate within K-fold on Train set (prevents leakage)
-- Alternative: State one-hot encoding for comparison experiment
+| Split | Low | Medium | High | Null |
+|---|---:|---:|---:|---:|
+| Train | 77,121 | 116,749 | 16,434 | 2,543 |
+| Validation | 21,810 | 32,745 | 4,516 | 3,193 |
+| Test | 8,102 | 13,714 | 1,693 | 846 |
 
-### 10.5 Model input features (classification track)
+Null tiers are expected for rows with missing or unmapped NAICS.
+
+---
+
+## 9. Leakage-Control Methodology
+
+Leakage control is an explicit requirement of the current pipeline.
+
+### 9.1 Time-based split
+
+| Split | Fiscal years | Purpose |
+|---|---|---|
+| Train | 2021-2024 | Build aggregates and fit models |
+| Validation | 2025 | Tune and compare models |
+| Test | 2026 | Final held-out reporting |
+
+### 9.2 Industry aggregate leakage control
+
+All industry-derived features are computed from **train years only** and then merged into validation and test data using NAICS as a lookup key.
+
+Validation and test rows do **not** contribute to:
+
+- `industry_mean_rate`
+- `industry_std`
+- `industry_var`
+- `industry_cv`
+- `industry_employer_count`
+- `industry_total_cases`
+- `approval_risk_score`
+- `approval_risk_tier`
+
+### 9.3 Stage 1 -> Stage 2 stacking control
+
+When Stage 1 is trained:
+
+- train-set `predict_proba` values used in Stage 2 must be generated with **out-of-fold predictions**
+- validation and test probabilities can be generated from the final fitted Stage 1 model
+- in-sample Stage 1 probabilities must not be used as Stage 2 train features
+
+### 9.4 Missing-NAICS handling
+
+Rows with missing NAICS retain null industry-derived fields and null Approval Risk Tier.
+These rows are kept rather than dropped so downstream handling remains explicit.
+
+---
+
+## 10. Stage 1 Classification Plan
+
+### 10.1 Target
+
+`approval_risk_tier` in `{Low, Medium, High}`
+
+### 10.2 Clean structural feature set
+
+Stage 1 should use the following clean structural features only:
 
 | Feature | Type | Note |
 |---|---|---|
 | log_petitions | Continuous | Employer scale proxy |
-| initial_share | Continuous (0–1) | Filing composition |
-| continuation_share | Continuous (0–1) | Filing composition |
-| approval_rate | Continuous (0–1) | Employer's own rate |
-| state_encoded | Continuous | Target-encoded state |
-| fiscal_year | Integer | Policy change proxy |
+| initial_share | Continuous | Filing composition |
+| continuation_share | Continuous | Filing composition |
+| missing_state_flag | Binary | Geographic missingness indicator |
+| missing_naics_flag | Binary | Industry missingness indicator |
+| fiscal_year | Integer | Time signal |
+| state_encoded | Continuous | Encoded state feature |
 
-**Deliberately excluded from classification inputs:**
-- NAICS code (directly determines the target)
-- industry_std, industry_mean_rate, industry_var, industry_cv (derived from target)
-- total_denials, total_approvals (outcome-entangled in prior experiments)
+### 10.3 Explicit exclusions
 
-**Design rationale**: The classification task tests whether employer structural characteristics alone can predict approval consistency level. If the model succeeds without NAICS, it means employer scale and filing patterns serve as a proxy for industry-level variance. If it fails, it confirms that variance is an intrinsic industry property not recoverable from employer-level observables.
+The following must be excluded from Stage 1 because they are target-derived, target-adjacent, or would create leakage:
 
-### 10.6 Model input features (Stage 2 — regression)
+- `approval_rate`
+- `denial_ratio`
+- `industry_mean_rate`
+- `industry_std`
+- `industry_var`
+- `industry_cv`
+- `approval_risk_score`
+- `approval_risk_tier`
+- raw `naics`
 
-For the XGBoost Regressor predicting continuous approval_rate, three feature sets are compared:
+### 10.4 Model configuration
+
+Planned baseline configuration:
+
+- multinomial Logistic Regression
+- `solver='lbfgs'`
+- `max_iter=1000`
+- numeric scaling before fitting
+
+### 10.5 Planned outputs
+
+- class predictions for validation and test
+- `predict_proba` outputs for Low / Medium / High
+- confusion matrix
+- macro F1 and per-class metrics
+- coefficient interpretation
+
+Note:
+Phase 4 preparation may include notebook scaffolding and feature-pipeline setup, but no model fitting should occur until explicitly approved.
+
+---
+
+## 11. Stage 2 Regression Plan
+
+**Status: planned, not started**
+
+Model:
+XGBoost Regressor
+
+Target:
+Continuous `approval_rate`
+
+Comparison structure:
 
 | Feature set | Includes | Purpose |
 |---|---|---|
-| Raw features | log_petitions, state_encoded, fiscal_year | Baseline — minimal engineering |
-| Engineered features | Raw + initial_share, continuation_share, denial_ratio, industry_mean_rate, industry_std | Feature engineering comparison |
-| **Stacked features** | **Engineered + P(High), P(Medium), P(Low) from Stage 1 Logistic Regression** | **Tests whether classification signal improves continuous prediction** |
-
-The stacked feature set is the core design innovation: Stage 1 Logistic Regression produces `predict_proba` outputs — three probability columns representing the model's confidence that each employer belongs to the High, Medium, or Low variance group. These probabilities encode a soft, learned representation of the employer's structural position that may carry signal beyond the raw features alone.
-
-Note: The regression target (approval_rate) is not directly derived from industry-level features, so including industry_mean_rate and industry_std does not constitute leakage. The Stage 1 predicted probabilities are computed without NAICS, so they also do not leak industry identity.
+| Raw | Basic employer structure | Baseline |
+| Engineered | Raw + engineered employer and industry features | Feature-engineering benchmark |
+| Stacked | Engineered + Stage 1 class probabilities | Test whether Stage 1 signal improves regression |
 
 ---
 
-## 11. Modeling Plan
+## 12. Evaluation Plan
 
-### 11.1 Data split (time-based)
+### Stage 1
 
-| Set | Fiscal years | Estimated rows | Purpose |
-|---|---|---|---|
-| Train | FY2021–2024 | ~216K | Model training + variance group label computation |
-| Validation | FY2025 | ~62K | Hyperparameter tuning |
-| Test | FY2026 | ~24K | Final performance reporting |
+- accuracy
+- macro F1
+- per-class precision and recall
+- confusion matrix
+- cross-validation stability
 
-Time-based split rationale:
-- Matches real-world use case (predict future from past)
-- Prevents temporal leakage
-- Variance group labels are naturally computed from Train data only
-- Tests model robustness to year-over-year policy changes
+### Stage 2
 
-### 11.2 Stage 1: Variance group classification (Multiclass Logistic Regression)
+- RMSE
+- MAE
+- R^2
+- residual analysis by year and industry
 
-- **Target**: variance_group ∈ {High, Medium, Low}
-- **Features**: employer structural features only (no NAICS) — see Section 10.5
-- **Config**: multi_class='multinomial', solver='lbfgs', C=1.0, max_iter=1000, StandardScaler
-- **Evaluation**: accuracy, macro F1, confusion matrix, classification report
-- **Interpretation**: per-class coefficient analysis — which features drive group separation
-- **Key output for Stage 2**: `predict_proba` on Train, Validation, and Test sets → three columns: P(High), P(Medium), P(Low)
+### Cross-stage questions
 
-**Important — leakage prevention for stacked features:**
-Stage 1 predicted probabilities used as Stage 2 inputs on the Train set must be generated via cross-validated out-of-fold predictions (`cross_val_predict` with `method='predict_proba'`). Using in-sample predictions would leak the target. Validation and Test probabilities use the final fitted model directly.
-
-### 11.3 Stage 2: Approval rate prediction (XGBoost Regressor)
-
-#### 11.3a Baseline — Raw features only
-
-- **Target**: approval_rate (continuous, 0–1)
-- **Features**: raw feature set (log_petitions, state_encoded, fiscal_year)
-- **Evaluation**: RMSE, MAE, R²
-- **Purpose**: establish baseline
-
-#### 11.3b Comparison — Engineered features
-
-- **Features**: raw + initial_share, continuation_share, denial_ratio, industry_mean_rate, industry_std
-- **Config**: n_estimators=300, max_depth=6, learning_rate=0.05
-- **Evaluation**: RMSE, MAE, R²
-- **Purpose**: test whether hand-crafted features improve prediction
-
-#### 11.3c Advanced — Stacked features (with Stage 1 probabilities)
-
-- **Features**: engineered features + P(High), P(Medium), P(Low) from Stage 1
-- **Config**: n_estimators=300, max_depth=6, learning_rate=0.05
-- **Tuning**: learning_rate, max_depth, subsample, colsample_bytree on Validation set
-- **Evaluation**: RMSE, MAE, R²
-- **Key comparison**: does adding Stage 1 classification probabilities improve R² over engineered features alone?
-- **Explainability**: SHAP summary plot — do the probability features rank highly?
-
-This three-way comparison (raw → engineered → stacked) tests whether each layer of feature engineering adds incremental predictive value.
+- Is Approval Risk Tier learnable from employer structure without direct NAICS input?
+- Do engineered features improve approval-rate prediction over raw features?
+- Do Stage 1 class probabilities add signal beyond engineered features alone?
 
 ---
 
-## 12. Evaluation Framework
+## 13. Repository Structure
 
-### 12.1 Classification metrics
-
-| Metric | Purpose | Target |
-|---|---|---|
-| Accuracy | Overall correctness | Meaningful improvement over baseline |
-| Macro F1 | Class-balanced performance | > 0.50 (random = 0.33 for 3-class) |
-| Per-class Precision/Recall | Identify which groups are confused | High ↔ Low confusion minimized |
-| Confusion Matrix | Error pattern visualization | Published for all 3 models |
-| Cross-validation std | Model stability | < 0.05 on F1 across folds |
-
-### 12.2 Regression metrics
-
-| Metric | Purpose | Target |
-|---|---|---|
-| RMSE | Prediction error magnitude | Lower than baseline |
-| MAE | Average absolute error | Interpretable in approval-rate units |
-| R² | Variance explained | > 0 (baseline comparison) |
-| Residual analysis | Systematic error patterns | No industry-clustered residuals |
-
-### 12.3 Cross-stage comparison
-
-| Comparison | What it tests |
-|---|---|
-| Stage 1 F1 vs. random baseline (0.33) | Do structural features carry any classification signal? |
-| Stage 2 raw vs. engineered features | Does hand-crafted feature engineering improve approval_rate prediction? |
-| Stage 2 engineered vs. stacked features | Do Stage 1 predicted probabilities add incremental signal beyond engineered features? |
-| Stage 1 coefficient signs vs. Stage 2 SHAP directions | Are the two stages learning consistent patterns? |
-
-### 12.4 Outcome scenarios
-
-#### Success scenario (F1 > 0.50)
-
-Employer structural features serve as a proxy for industry-level variance. Feature importance reveals which characteristics (scale, filing composition, geography) drive group separation. Actionable insight for prospective students.
-
-#### Partial success (F1 0.40–0.50)
-
-High vs. Low groups are separable but Medium is confused. Simplify to 2-class (High vs. Low) and re-evaluate.
-
-#### Failure scenario (F1 ≈ 0.33)
-
-Structural features alone cannot predict variance group — variance is an intrinsic industry property not recoverable from employer observables. **This is still a valid finding.** Reframe deliverable as EDA-driven variance analysis insight. Stage 2 regression may still succeed independently using engineered features without the stacked probabilities.
-
----
-
-## 13. Folder / Repository Structure
-
-```
-h1b-sponsorship-analytics/
-│
-├── data/
-│   ├── raw/                          # Original CSV/TSV files (gitignored)
-│   └── processed/                    # Cleaned, merged datasets
-│
-├── notebooks/
-│   ├── 01_data_audit_cleaning.ipynb
-│   ├── 02_eda.ipynb
-│   ├── 03_feature_engineering.ipynb
-│   ├── 04_logistic_regression.ipynb    # Stage 1: multiclass classification
-│   ├── 05_xgboost_regressor.ipynb      # Stage 2: raw → engineered → stacked
-│   └── 06_evaluation_comparison.ipynb  # Cross-stage comparison + final insights
-│
-├── src/
-│   ├── data/
-│   │   ├── load.py                   # Multi-file loading with encoding detection
-│   │   └── clean.py                  # Column standardization, merging, dedup
-│   ├── features/
-│   │   ├── engineer.py               # Derived variables, variance groups
-│   │   └── encode.py                 # Target encoding, scaling
-│   ├── models/
-│   │   ├── stage1_classify.py        # Multiclass Logistic Regression + predict_proba
-│   │   └── stage2_regress.py         # XGBoost Regressor (raw / engineered / stacked)
-│   └── visualization/
-│       ├── eda_plots.py              # EDA chart generation
-│       └── model_plots.py           # Confusion matrices, feature importance, SHAP
-│
-├── models/                           # Saved model artifacts (.pkl, .json)
-│
-├── reports/
-│   ├── figures/                      # All generated plots
-│   └── findings.md                   # Written analysis summary
-│
-├── slides/                           # Symposium presentation materials
-│
-├── README.md
-├── requirements.txt
-├── .gitignore
-└── LICENSE
+```text
+data/
+  raw/
+  processed/
+    h1b_merged_clean.csv
+    h1b_engineered_features.csv
+notebooks/
+  02_eda.ipynb
+  03_feature_engineering.ipynb
+  04_logistic_regression.ipynb
+src/
+  data/
+    load.py
+    clean.py
+reports/
+  phase1_data_audit.md
+  figures/
+models/
+slides/
+README.md
+requirements.txt
+.gitignore
 ```
 
----
+Planned notebooks not yet completed:
 
-## 14. Milestones by Phase
-
-| Phase | Duration | Tasks | Deliverables |
-|---|---|---|---|
-| **Phase 1** — Data Audit + Cleaning | 1 day | Load 6 files, unify schema, merge, clean, validate | `h1b_merged_clean.csv`, data audit report |
-| **Phase 2** — EDA | 1–2 days | Full EDA per Section 9, re-validate all 5 hypotheses, identify variance group boundaries | 15+ charts, hypothesis validation table, EDA notebook |
-| **Phase 3** — Feature Engineering | 0.5 day | Build all derived features, compute variance groups on Train, split data | Feature-engineered dataset, train/val/test splits |
-| **Phase 4** — Stage 1: Logistic Regression | 0.5 day | Multiclass LR, coefficient interpretation, generate `predict_proba` for all sets (OOF for Train) | Confusion matrix, classification report, coefficient chart, probability columns |
-| **Phase 5** — Stage 2: XGBoost Regressor | 1 day | Three-way comparison (raw → engineered → stacked), tuning, SHAP | RMSE/MAE/R² comparison table, SHAP plot |
-| **Phase 6** — Evaluation + Packaging | 1 day | Cross-stage comparison, findings report, README, slides | Final evaluation notebook, findings.md, README, slides |
-
-**Total estimated time: 5–6 days**
+- `04_logistic_regression.ipynb`
+- `05_xgboost_regressor.ipynb`
+- `06_evaluation_comparison.ipynb`
 
 ---
 
-## 15. Deliverables
+## 14. Portfolio Positioning
 
-| # | Deliverable | Format | Description |
-|---|---|---|---|
-| D1 | Cleaned merged dataset | CSV | FY2021–2026 unified, ~302K rows with variance group labels |
-| D2 | EDA notebook | .ipynb | 15+ visualizations, hypothesis re-validation, group boundary analysis |
-| D3 | Feature engineering notebook | .ipynb | All derived variables, encoding, split |
-| D4 | Stage 1: Logistic Regression notebook | .ipynb | Multiclass classifier, coefficients, predicted probabilities |
-| D5 | Stage 2: XGBoost Regressor notebook | .ipynb | Three-way comparison: raw → engineered → stacked |
-| D6 | Evaluation notebook | .ipynb | Cross-stage comparison, final insights |
-| D7 | Findings report | Markdown | Written analysis with key conclusions |
-| D8 | README | Markdown | Project overview, setup, results summary |
-| D9 | Symposium slides | PDF/PPTX | Visual presentation of methodology and findings |
-| D10 | requirements.txt | Text | Reproducible environment |
+This project now demonstrates:
 
----
+- practical multi-file data integration
+- schema reconciliation across changing public data formats
+- careful leakage control
+- evidence-driven target redesign
+- honest treatment of imperfect public data
+- a sequential ML pipeline grounded in completed EDA rather than prior assumptions
 
-## 16. Risks and Mitigation
+The strongest narrative is:
 
-| # | Risk | Likelihood | Impact | Mitigation |
-|---|---|---|---|---|
-| R1 | Class imbalance: High-variance industries have few employers relative to Low | Medium | High | SMOTE oversampling; or simplify to 2-class (High vs. Low) |
-| R2 | Variance group boundaries are arbitrary | Medium | Medium | Validate with std histogram; sensitivity analysis (shift boundaries ±0.02) |
-| R3 | State target encoding leaks information | Medium | Medium | Compute strictly within K-fold; compare with State OHE as sanity check |
-| R4 | Structural features have no predictive power (F1 ≈ 0.33) | Medium | High | Apply failure scenario (Section 12.4): reframe as EDA insight; Stage 2 stacked features degrade to engineered-only comparison |
-| R5 | FY2026 test set is small (~24K) and possibly partial year | Low | Medium | Report on both FY2025 and FY2026; note FY2026 limitations |
-| R6 | FY2023 has anomalously fewer rows (~33K vs. ~60K) | Low | Low | Investigate in EDA; document but do not exclude |
-| R7 | Overfitting on high-cardinality State feature (50 levels) | Medium | Medium | Use target encoding (not OHE) as default; regularize; monitor val vs. train gap |
-| R8 | Stage 1 predicted probabilities leak target signal into Stage 2 Train set | Medium | High | Use `cross_val_predict(method='predict_proba')` for Train set OOF predictions; never use in-sample predict_proba |
+1. approval rates are highly concentrated post-lottery
+2. industry mean and dispersion are coupled
+3. the target was redesigned into Approval Risk Tier
+4. the Stage 1 model uses only clean structural employer features
+5. Stage 2 tests whether that structural classification signal improves continuous prediction
 
 ---
 
-## 17. GitHub Portfolio Positioning
-
-### Target audience
-
-- Data science / analytics recruiters
-- Hiring managers reviewing internship applications
-- Technical interviewers assessing analytical thinking
-
-### What this project demonstrates
-
-| Skill | Evidence |
-|---|---|
-| Problem reframing | Binary classification failed (AUC 0.581) → variance-group reframing |
-| Feature engineering | 12+ derived features from 4 raw approval/denial columns |
-| Statistical thinking | Variance analysis, correlation testing, distribution comparison |
-| Model comparison | Two-stage sequential pipeline (classification → regression stacking) |
-| Data integration | 6 files, 2 encodings, 2 schemas → unified dataset |
-| Intellectual honesty | Pre-registered failure scenario; no cherry-picked results |
-| Communication | Written findings, visual narrative, symposium presentation |
-
-### Differentiation from typical H-1B projects
-
-Most H-1B analysis projects on GitHub compute approval rates by industry or employer and stop there. This project goes further by:
-
-1. Identifying that average rates are misleading (post-lottery concentration)
-2. Introducing within-industry variance as a novel analytical dimension
-3. Testing whether structural features proxy for this variance
-4. Providing a decision framework for prospective students
-
----
-
-## 18. README Recommendations
-
-### Structure
-
-```markdown
-# H-1B Sponsorship Analytics (2021–2026)
-
-## Overview
-[1-paragraph project summary]
-
-## Key finding
-[1-sentence headline result with supporting metric]
-
-## Dataset
-[Source, size, time range, unit of analysis]
-
-## Methodology
-[Pipeline diagram or bullet summary]
-
-## Results
-[Summary table: model / metric / result]
-
-## Repository structure
-[Tree diagram]
-
-## Setup
-[pip install, data download instructions]
-
-## Notebooks
-[Numbered list with 1-line descriptions]
-
-## Limitations
-[Honest caveats]
-
-## Author
-[Name, university, contact]
-```
-
-### Tone
-
-- Lead with the finding, not the method
-- Use numbers (e.g., "AUC improved from 0.58 to 0.72") not adjectives ("significantly improved")
-- Acknowledge what did not work — this builds credibility
-
----
-
-## 19. Final Presentation Narrative
-
-### Symposium story arc (5–7 minutes)
-
-**Slide 1 — Hook**: "97.6% of H-1B petitions are approved. So why does it matter which employer sponsors you?"
-
-**Slide 2 — The problem with averages**: Show industry approval rates clustered at 95–98%. Looks like it doesn't matter.
-
-**Slide 3 — The variance reveal**: Show Plot A (within-industry std). Transport vs. Food Services — 10x difference. Same average, completely different employer experience.
-
-**Slide 4 — The modeling question**: "Can we predict which variance group an employer belongs to without knowing the industry?"
-
-**Slide 5 — Stage 1 results**: Logistic Regression confusion matrix. Coefficient chart. What the model learned (or didn't) about variance groups.
-
-**Slide 6 — Stage 2 results**: Three-bar comparison (raw → engineered → stacked R²). Did the classification probabilities improve prediction? SHAP highlight.
-
-**Slide 7 — So what?**: Practical guidance for students. Industries where employer choice matters most. Industries where it doesn't.
-
----
-
-## 20. Future Expansion Ideas
-
-| Idea | Description | Data needed |
-|---|---|---|
-| Sub-industry analysis | Use 4-digit NAICS for finer variance grouping | NAICS crosswalk tables |
-| Temporal variance tracking | Do variance groups change over time? | Already available (multi-year data) |
-| PERM linkage | Which industries sponsor H-1B but rarely sponsor for permanent residency? | DOL PERM OFLC data |
-| LCA wage analysis | Do high-variance industries also show high wage dispersion? | DOL LCA Disclosure Data |
-| Employer persistence modeling | Predict whether an employer will continue sponsoring next year | Multi-year employer matching |
-| Interactive dashboard | Web app for students to explore industry/employer approval patterns | Streamlit or Dash |
-| NLP on employer names | Cluster employers by name patterns (e.g., consulting firms vs. direct employers) | Employer name text |
-
----
-
-*Document finalized: April 13, 2026*
-*UC Berkeley DSS DeCal — Spring 2026 D100 Speedrun*
+*PRD v3.1 revised to match completed Phases 1-3 and the approved Stage 1 feature specification as of April 19, 2026.*
