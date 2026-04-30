@@ -2,6 +2,15 @@
 
 An end-to-end analytics and machine learning project using USCIS H-1B Employer Data Hub records from FY2021-FY2026 to study employer sponsorship patterns, model approval risk, and estimate expected approval rates.
 
+## Portfolio Connection
+
+This repository is the **research and modeling engine** behind [VisaPath Analytics](https://github.com/GwanHoKong/VisaPath-Analytics), a full-stack visa planning app for international students.
+
+Together, the two projects show the full path from data science to product deployment:
+
+1. **H1B Sponsorship Analytics:** cleans USCIS employer data, performs EDA, engineers leakage-controlled features, and validates sponsorship risk and approval-rate models.
+2. **VisaPath Analytics:** turns those model artifacts into a user-facing product with visa guidance, timelines, company recommendations, and H-1B sponsorship analytics.
+
 ## Project Goal
 
 This project asks two related questions:
