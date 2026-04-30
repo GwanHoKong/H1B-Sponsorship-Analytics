@@ -9,12 +9,16 @@ __pycache__/
 venv/
 .python-version
 .ipynb_checkpoints/
+.mplconfig/
+**/.mplconfig/
 .DS_Store
 .idea/
 .vscode/
 
-data/raw/
+data/raw/*.csv
 data/raw data/
 
-models/
+models/*
+!models/.gitkeep
+!models/README.md
 reports/figures/
